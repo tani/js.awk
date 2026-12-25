@@ -14,7 +14,7 @@ env:
 
 jobs:
   unit:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
@@ -25,16 +25,19 @@ jobs:
           sudo apt-get install -y --no-install-recommends gawk mawk python3-yaml
 
       - name: Build js.awk
-        run: make js.awk
+        run: make -B js.awk
 
       - name: Verify js.awk is current
         run: git diff --exit-code -- js.awk
+
+      - name: Fetch pinned Test262
+        run: make suite
 
       - name: Run regression tests
         run: /usr/bin/python3 -B -m unittest discover -s tests -v
 
   conformance-smoke:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     strategy:
       fail-fast: false
@@ -49,7 +52,7 @@ jobs:
           sudo apt-get install -y --no-install-recommends gawk mawk python3-yaml
 
       - name: Build engine
-        run: make js.awk
+        run: make -B js.awk
 
       - name: Fetch pinned Test262
         run: make suite

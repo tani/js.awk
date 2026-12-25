@@ -123,7 +123,10 @@ Run the full default profile (no paths) for each AWK:
 
 ## Regression tests
 
+The runner metadata tests use the pinned Test262 checkout, so fetch it first:
+
 ```sh
+make suite
 /usr/bin/python3 -B -m unittest discover -s tests -v
 ```
 
@@ -136,7 +139,7 @@ the Test262 runner protocol against both AWKs.
 `.github/workflows/ci.yml` runs on pushes, pull requests, and manual dispatch:
 
 - builds `js.awk` and verifies it matches the committed bundle
-- runs the 37 regression tests
+- runs the regression tests
 - fetches the pinned Test262 checkout
 - checks the inventory counts for both AWKs
 - runs focused conformance cases on `mawk` and `gawk --posix`
