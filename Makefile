@@ -9,8 +9,10 @@ SOURCES := src/main.awk src/io.awk src/services.awk src/value.awk src/number.awk
            src/regexp.awk src/buffer.awk src/date.awk src/temporal.awk src/gc.awk src/disposal.awk \
            src/unicode.awk src/data_ucd.awk src/timezone.awk src/data_tz.awk
 
-js.awk: $(SOURCES)
-	@awk '{print}' $^ > $@.tmp && mv $@.tmp $@
+js.awk: $(SOURCES) LICENSE Makefile
+	@awk '{print}' $(SOURCES) > $@.tmp
+	@awk 'BEGIN { print "" } { print "# " $$0 }' LICENSE >> $@.tmp
+	@mv $@.tmp $@
 
 .PHONY: suite
 suite:

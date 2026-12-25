@@ -272,56 +272,17 @@ function host_request(request,    f,n,r,id,path) {
 
 # ---------------------------------------------------------------- clock
 
-function svc_uptime_s(    line,rc) {
-    rc = (getline line < "/proc/uptime")
-    close("/proc/uptime")
-    if (rc <= 0) return ""
-    sub(/[ \t].*$/, "", line)
-    if (line !~ /^[0-9]+(\.[0-9]+)?$/) return ""
-    return line
-}
-function svc_dec_to_ms(s,    p,sec,frac) {
-    p = index(s, ".")
-    if (p) { sec = substr(s, 1, p - 1); frac = substr(s, p + 1) }
-    else { sec = s; frac = "" }
-    frac = substr(frac "000", 1, 3)
-    return (sec + 0) * 1000 + (frac + 0)
-}
-function svc_read_btime(    line,rc,val,ok) {
-    ok = 0
-    while ((rc = getline line < "/proc/stat") > 0) {
-        if (substr(line, 1, 6) == "btime ") {
-            val = substr(line, 7) + 0
-            ok = 1
-            break
-        }
-    }
-    close("/proc/stat")
-    if (!ok || val <= 0) return ""
-    return sprintf("%.0f", val)
-}
-function svc_clock_init(    up,bt) {
-    if (SvcClockMode != "") return
-    up = svc_uptime_s()
-    bt = svc_read_btime()
-    if (up != "" && bt != "") {
-        SvcClockMode = "proc"
-        SvcBtime = bt + 0
-    } else {
-        SvcClockMode = "fallback"
+function svc_clock_init() {
+    if (!SvcClockReady) {
+        SvcClockReady = 1
         SvcLogical = 0
         SvcMono = 0
         SvcSleepMs = 0
         SvcLastNow = 0
     }
 }
-function svc_now_ms(    up,sec,ms) {
+function svc_now_ms(    sec,ms) {
     svc_clock_init()
-    if (SvcClockMode == "proc") {
-        up = svc_uptime_s()
-        if (up != "") return sprintf("%.0f", SvcBtime * 1000 + svc_dec_to_ms(up))
-        SvcClockMode = "fallback"
-    }
     srand()
     sec = srand()
     SvcLogical++
@@ -330,31 +291,14 @@ function svc_now_ms(    up,sec,ms) {
     SvcLastNow = ms
     return sprintf("%.0f", ms)
 }
-function svc_mono_ns(    up) {
+function svc_mono_ns() {
     svc_clock_init()
-    if (SvcClockMode == "proc") {
-        up = svc_uptime_s()
-        if (up != "") return sprintf("%.0f", svc_dec_to_ms(up) * 1000000)
-        SvcClockMode = "fallback"
-    }
     SvcMono += 1000000
     return sprintf("%.0f", SvcMono + SvcSleepMs * 1000000)
 }
-function svc_sleep_ms(ms,    up,target,i,spin) {
+function svc_sleep_ms(ms) {
     svc_clock_init()
     if (!(ms > 0)) return 0
-    if (SvcClockMode == "proc") {
-        up = svc_uptime_s()
-        if (up != "") {
-            target = svc_dec_to_ms(up) + ms
-            for (;;) {
-                for (i = 0; i < 20000; i++) spin = spin + 1
-                up = svc_uptime_s()
-                if (up == "") { SvcClockMode = "fallback"; break }
-                if (svc_dec_to_ms(up) >= target) return 0
-            }
-        } else SvcClockMode = "fallback"
-    }
     SvcSleepMs += ms
     return 0
 }
@@ -28489,3 +28433,18 @@ function tzdata_blob(id,   s) {
     return ""
 }
 
+
+# BSD Zero Clause License
+# 
+# Copyright (c) 2026 Masaya Taniguchi
+# 
+# Permission to use, copy, modify, and/or distribute this software for any
+# purpose with or without fee is hereby granted.
+# 
+# THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES WITH
+# REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF MERCHANTABILITY
+# AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR ANY SPECIAL, DIRECT,
+# INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES WHATSOEVER RESULTING FROM
+# LOSS OF USE, DATA OR PROFITS, WHETHER IN AN ACTION OF CONTRACT, NEGLIGENCE OR
+# OTHER TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR
+# PERFORMANCE OF THIS SOFTWARE.

@@ -1,0 +1,75 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  LC_ALL: C
+  TZ: UTC
+
+jobs:
+  unit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install AWKs and PyYAML
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends gawk mawk python3-yaml
+
+      - name: Build js.awk
+        run: make js.awk
+
+      - name: Verify js.awk is current
+        run: git diff --exit-code -- js.awk
+
+      - name: Run regression tests
+        run: /usr/bin/python3 -B -m unittest discover -s tests -v
+
+  conformance-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        awk: [mawk, gawk]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends gawk mawk python3-yaml
+
+      - name: Build engine
+        run: make js.awk
+
+      - name: Fetch pinned Test262
+        run: make suite
+
+      - name: Check inventory
+        env:
+          AWK: ${{ matrix.awk }}
+        run: |
+          line=$(/usr/bin/python3 -B tools/test262.py --awk "$AWK" --list | tail -1)
+          echo "$line"
+          test "$line" = "planned=103972 selected=96521 skipped=7451"
+
+      - name: Run focused conformance cases
+        env:
+          AWK: ${{ matrix.awk }}
+        run: |
+          /usr/bin/python3 -B tools/test262.py --awk "$AWK" \
+            test/language/expressions/logical-and/tco-right.js \
+            test/language/import/import-attributes/json-invalid.js \
+            test/annexB/language/expressions/template-literal/legacy-octal-escape-sequence-strict.js \
+            test/annexB/language/comments/multi-line-html-close.js \
+            test/language/comments/hashbang/module.js \
+            test/harness/asyncHelpers-asyncTest-module.js
