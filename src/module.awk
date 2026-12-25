@@ -33,6 +33,7 @@ function module_load(ref,spec,type,realm,   path,k,u,s,v,i) {
     path=module_path(ref,spec); k=realm SUBSEP str(path) SUBSEP str(type)
     if (k in ModuleID) return ModuleID[k]
     if (k in ModuleFail) { EX=ModuleFail[k]; return 0 }
+    if (path=="") { fail("TypeError","cannot load empty module path"); ModuleFail[k]=EX; return 0 }
     if (type!="" && type!="json" && type!="text" && type!="bytes") {
         fail("SyntaxError","unsupported module type " type); ModuleFail[k]=EX; return 0
     }

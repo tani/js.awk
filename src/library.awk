@@ -159,6 +159,27 @@ function lib_log2(x,   e) {
 
 # ---------------------------------------------------------------- Math
 
+# Math.random has its own Park-Miller state; the clock's srand() use cannot
+# perturb it.
+function math_random_init(    a, b) {
+    a = host_request("NOW") + 0
+    b = host_request("MONO") + 0
+    MathRandA = a % 2147483647
+    if (MathRandA <= 0) MathRandA = 123456789
+    MathRandB = b % 2147483647
+    if (MathRandB <= 0) MathRandB = 987654321
+    if (MathRandA == MathRandB) MathRandB = (MathRandB % 2147483646) + 1
+    MathRandSeeded = 1
+}
+function math_random(    a, b) {
+    if (!MathRandSeeded) math_random_init()
+    MathRandA = (MathRandA * 48271) % 2147483647
+    MathRandB = (MathRandB * 48271) % 2147483647
+    a = MathRandA - 1
+    b = MathRandB - 1
+    return (a + b / 2147483647) / 2147483647
+}
+
 function lib_math(nm, base, argc,   a, b, x, y, t, r, i, n, best, nan) {
     nm = substr(nm, 6)
     if (nm == "max" || nm == "min") {
@@ -176,7 +197,7 @@ function lib_math(nm, base, argc,   a, b, x, y, t, r, i, n, best, nan) {
         return nan ? NAN : best
     }
     if (nm == "hypot") return lib_hypot(base, argc)
-    if (nm == "random") return num(rand())
+    if (nm == "random") return num(math_random())
     if (nm == "sumPrecise") return lib_sumprecise(arg(base, argc, 1))
     a = tonum(arg(base, argc, 1))
     if (lib_err()) return U

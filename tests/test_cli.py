@@ -8,8 +8,7 @@ import unittest
 
 class Standalone(unittest.TestCase):
     def check_script(self, source, output=b'', status=0, phase=None, args=(), profile='none'):
-        env = dict(os.environ, LC_ALL='C', TZ='UTC', JS_AWK_HOST=profile,
-                   PATH=f'{Path.cwd()}/build:{os.environ["PATH"]}')
+        env = dict(os.environ, LC_ALL='C', TZ='UTC', JS_AWK_HOST=profile)
         for cmd in (['mawk'], ['gawk', '--posix']):
             with self.subTest(awk=cmd[0], source=source):
                 run = subprocess.run([*cmd, '-f', 'js.awk', *args], env=env, input=source,
@@ -50,3 +49,46 @@ class Standalone(unittest.TestCase):
     def test_no_optional_hosts(self):
         self.check_script(b'print(typeof Intl);', b'undefined\n')
         self.check_script(b'print(1);', status=2, profile='typo')
+
+    def test_directory_paths_bare_filename_and_empty_module(self):
+        engine = str(Path(__file__).resolve().parent.parent / 'js.awk')
+        env = dict(os.environ, LC_ALL='C', TZ='UTC', JS_AWK_HOST='none')
+        for cmd in (['mawk'], ['gawk', '--posix']):
+            with self.subTest(awk=cmd[0]), tempfile.TemporaryDirectory() as d:
+                td = Path(d)
+                (td / 'subdir').mkdir()
+                (td / 'bare.js').write_bytes(b'print(6*7);')
+                run = subprocess.run([*cmd, '-f', engine, 'bare.js'], cwd=td, env=env,
+                                     input=b'', capture_output=True, timeout=10)
+                self.assertEqual(run.returncode, 0, run.stderr)
+                self.assertEqual(run.stdout, b'42\n', run.stderr)
+                for arg in ('.', './subdir'):
+                    run = subprocess.run([*cmd, '-f', engine, arg], cwd=td, env=env,
+                                         input=b'', capture_output=True, timeout=10)
+                    self.assertEqual(run.returncode, 2, run.stderr)
+                    self.assertEqual(run.stdout, b'', run.stderr)
+                    self.assertIn(b'directory', run.stderr.lower())
+                (td / 'mods.js').write_bytes(
+                    b"import('').catch(e => print(e instanceof TypeError ? 'ok' : 'bad'));\n"
+                    b"import('.').catch(e => print(e instanceof TypeError ? 'ok' : 'bad'));\n"
+                    b"import('./subdir').catch(e => print(e instanceof TypeError ? 'ok' : 'bad'));\n"
+                )
+                for entry in ('mods.js', str(td / 'mods.js')):
+                    run = subprocess.run([*cmd, '-f', engine, entry], cwd=td, env=env,
+                                         input=b'', capture_output=True, timeout=10)
+                    self.assertEqual(run.returncode, 0, run.stderr)
+                    self.assertEqual(run.stdout, b'ok\nok\nok\n', run.stderr)
+
+    def test_locale_requires_c(self):
+        engine = str(Path(__file__).resolve().parent.parent / 'js.awk')
+        listing = subprocess.run(['locale', '-a'], capture_output=True, text=True)
+        utf8 = next((line for line in listing.stdout.splitlines()
+                     if 'utf8' in line.lower() or 'utf-8' in line.lower()), None)
+        if not utf8:
+            self.skipTest('no UTF-8 locale available')
+        env = dict(os.environ, LC_ALL=utf8, TZ='UTC', JS_AWK_HOST='none')
+        run = subprocess.run(['gawk', '--posix', '-f', engine], env=env,
+                             input=b'print(1);', capture_output=True, timeout=10)
+        self.assertEqual(run.returncode, 2, run.stderr)
+        self.assertEqual(run.stdout, b'')
+        self.assertIn(b'LC_ALL=C', run.stderr)

@@ -119,7 +119,6 @@ class Engine:
         manifest, result, events = tmp / 'manifest', tmp / 'result', tmp / 'events'
         manifest.write_bytes(self._manifest(case))
         env = dict(os.environ, LC_ALL='C', TZ='UTC',
-                   PATH=f'{self.project / "build"}{os.pathsep}{os.environ.get("PATH", "")}',
                    JS262_MANIFEST=str(manifest), JS262_RESULT=str(result), JS262_EVENTS=str(events))
         env.pop('JS_AWK_HOST', None)
         with open(tmp / 'stdout', 'wb') as out, open(tmp / 'stderr', 'wb') as err:
@@ -141,7 +140,7 @@ class Engine:
             except subprocess.TimeoutExpired:
                 timed_out = True
             finally:
-                # The whole group (engine, host helper) dies on timeout and on stray survivors.
+                # The whole process group dies on timeout and on stray survivors.
                 try:
                     os.killpg(proc.pid, signal.SIGTERM)
                     proc.wait(timeout=0.2)

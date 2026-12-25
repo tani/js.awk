@@ -1,4 +1,5 @@
 BEGIN {
+    if (length("\303\251") != 2) fatal("LC_ALL=C is required")
     Manifest=ENVIRON["JS262_MANIFEST"]
     Result=ENVIRON["JS262_RESULT"]
     Events=ENVIRON["JS262_EVENTS"]
@@ -85,10 +86,6 @@ function fatal(msg) {
     finish(2,"ERROR\t" msg)
 }
 function finish(code,record) {
-    if (FIFO!="") {
-        close(FIFO)
-        if (close(HostCmd)!=0) { code=2; record="ERROR\thost failed" }
-    }
     if (Events!="") close(Events)
     if (Result!="") { print record > Result; close(Result) }
     exit code
